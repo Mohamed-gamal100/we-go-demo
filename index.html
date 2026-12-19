@@ -1,0 +1,904 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2E5BFF">
+<title>We Go — مشوار مشترك · demo</title>
+<meta name="description" content="We Go — ديمو تطبيق مشاوير مشتركة: الراكب يختار لوحده أو يشارك، والمناديب والمطابقة على الخريطة.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+/* ===== مشوار — shared ride demo ===== */
+:root{
+  --ink:#14161F; --ink2:#2A2E3D; --brand:#2E5BFF; --brand-d:#1F45D6; --brand-l:#EAEFFF;
+  --mint:#00BFA6; --mint-d:#00937F; --mint-l:#E3F8F4;
+  --amber:#FFB020; --amber-l:#FFF5E3; --coral:#F2545B; --coral-l:#FDECEC;
+  --bg:#F4F5F9; --card:#FFFFFF; --line:#E7E8EF; --muted:#71758A; --muted2:#9DA1B4;
+  --ok:#12A05C; --warn:#B8860B; --danger:#D5453C;
+  --r-lg:22px; --r-md:16px; --r-sm:11px;
+  --sh-1:0 1px 2px rgba(20,22,31,.05), 0 8px 24px rgba(20,22,31,.06);
+  --sh-2:0 12px 30px rgba(20,22,31,.14);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font-family:'IBM Plex Sans Arabic',system-ui,-apple-system,'Segoe UI',sans-serif;
+  background:var(--bg); color:var(--ink); line-height:1.55; font-size:15px; overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3,h4{margin:0;line-height:1.3;font-weight:700;letter-spacing:-.2px}
+p{margin:0}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+input,select,textarea{font:inherit;color:inherit}
+a{color:inherit;text-decoration:none}
+img{display:block}
+svg{display:inline-block;vertical-align:middle;flex:none}
+.hide{display:none!important}
+.num{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+
+/* switch bar */
+.switchbar{position:sticky;top:0;z-index:900;background:#14161F;color:#EDEEF5;display:flex;align-items:center;gap:6px;padding:7px 12px;overflow-x:auto;scrollbar-width:none}
+.switchbar::-webkit-scrollbar{display:none}
+.switchbar .tag{font-size:11px;font-weight:700;color:#9EA2B8;letter-spacing:.04em;white-space:nowrap}
+.switchbar a{font-size:12.5px;font-weight:600;padding:6px 13px;border-radius:999px;color:#D3D6E4;white-space:nowrap}
+.switchbar a.on{background:var(--brand);color:#fff}
+.switchbar .spacer{flex:1}
+
+.wrap{max-width:1180px;margin:0 auto;padding:0 18px 40px}
+.top{display:flex;align-items:center;gap:12px;padding:16px 0 10px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand .mark{width:40px;height:40px;border-radius:13px;background:linear-gradient(150deg,#4A74FF,#1F45D6);display:grid;place-items:center;box-shadow:0 6px 16px rgba(46,91,255,.28)}
+.brand h1{font-size:20px}
+.brand .sub{font-size:11.5px;color:var(--muted);margin-top:-2px}
+.top .spacer{flex:1}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:16px;box-shadow:var(--sh-1)}
+.card + .card{margin-top:12px}
+.card h3{font-size:15.5px}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.muted{color:var(--muted)}
+.tiny{font-size:12px}
+.row{display:flex;align-items:center;gap:10px}
+.between{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.stack{display:flex;flex-direction:column;gap:10px}
+.mt{margin-top:12px}
+.hr{height:1px;background:var(--line);margin:12px 0}
+
+.btn{background:var(--brand);color:#fff;border-radius:13px;padding:11px 18px;font-weight:600;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.btn:hover{background:var(--brand-d)}
+.btn.block{width:100%}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn.ghost:hover{background:#FAFAFD}
+.btn.mint{background:var(--mint);color:#fff}
+.btn.mint:hover{background:var(--mint-d)}
+.btn.sm{padding:8px 14px;font-size:12.5px;border-radius:11px}
+.btn.xs{padding:5px 10px;font-size:11.5px;border-radius:9px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn svg{width:15px;height:15px}
+
+.pill{font-size:11px;font-weight:700;padding:3px 9px;border-radius:8px;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.pill.blue{background:var(--brand-l);color:var(--brand-d)}
+.pill.mint{background:var(--mint-l);color:var(--mint-d)}
+.pill.amber{background:var(--amber-l);color:#946000}
+.pill.grey{background:#F1F2F7;color:var(--muted)}
+.pill.red{background:var(--coral-l);color:#B2333A}
+.dot{width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block}
+.live .dot{animation:pulse 1.4s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+
+/* map */
+.map{height:320px;border-radius:18px;overflow:hidden;border:1px solid var(--line);z-index:0}
+.map.tall{height:420px}
+.leaflet-container{font-family:inherit;background:#E9EEF5}
+.pin{display:grid;place-items:center;font-weight:700;font-size:11px;color:#fff;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);box-shadow:0 3px 8px rgba(0,0,0,.25)}
+.pin>span{transform:rotate(45deg)}
+.pin.pick{background:var(--brand);width:26px;height:26px}
+.pin.drop{background:#14161F;width:26px;height:26px}
+.pin.friend{background:var(--mint);width:26px;height:26px}
+.pin.car{background:#fff;color:var(--ink);border:2px solid var(--brand);width:30px;height:30px;border-radius:10px;transform:none}
+.pin.car>span{transform:none;font-size:14px}
+
+/* place picker */
+.places{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.place{background:#fff;border:1px solid var(--line);border-radius:999px;padding:8px 13px;font-size:12.5px;font-weight:600;color:var(--ink2);display:flex;align-items:center;gap:6px}
+.place:hover{border-color:var(--brand);color:var(--brand-d)}
+.place.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.place svg{width:14px;height:14px}
+
+/* price options */
+.prices{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.price-opt{border:2px solid var(--line);border-radius:18px;padding:14px;background:#fff;text-align:start;position:relative;transition:.15s}
+.price-opt:hover{border-color:#C9D2F5}
+.price-opt.on{border-color:var(--brand);background:var(--brand-l)}
+.price-opt .k{font-size:12.5px;font-weight:700;color:var(--muted)}
+.price-opt.on .k{color:var(--brand-d)}
+.price-opt .v{font-size:26px;font-weight:700;margin-top:2px;letter-spacing:-.6px}
+.price-opt .d{font-size:11.5px;color:var(--muted);margin-top:2px}
+.price-opt .badge{position:absolute;top:10px;inset-inline-end:10px;font-size:10.5px;font-weight:700;background:var(--mint);color:#fff;border-radius:7px;padding:2px 7px}
+.price-opt .ico{width:30px;height:30px;border-radius:9px;background:var(--brand-l);display:grid;place-items:center;color:var(--brand-d);margin-bottom:8px}
+.price-opt.mint-opt .ico{background:var(--mint-l);color:var(--mint-d)}
+
+/* candidate list */
+.cand{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:#fff}
+.cand.chosen{border-color:var(--mint);background:var(--mint-l)}
+.cand .av{width:34px;height:34px;border-radius:11px;background:#EEF0F7;display:grid;place-items:center;font-weight:700;font-size:13px;color:var(--ink2);flex:none}
+.cand .nm{font-weight:700;font-size:13.5px}
+.cand .mt2{font-size:11.5px;color:var(--muted)}
+.cand .score{margin-inline-start:auto;text-align:end}
+.cand .score b{font-size:13px}
+.cand .score span{font-size:10.5px;color:var(--muted);display:block}
+
+/* timeline / route */
+.route{position:relative;padding-inline-start:26px}
+.route:before{content:"";position:absolute;inset-inline-start:9px;top:10px;bottom:10px;width:2px;background:repeating-linear-gradient(to bottom,var(--line) 0 6px,transparent 6px 11px)}
+.stop{position:relative;padding:0 0 16px}
+.stop:last-child{padding-bottom:0}
+.stop .d{position:absolute;inset-inline-start:-26px;top:2px;width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid var(--line);display:grid;place-items:center;font-size:9px;font-weight:700;color:var(--muted)}
+.stop.done .d{border-color:var(--mint);background:var(--mint);color:#fff}
+.stop.now .d{border-color:var(--brand);background:var(--brand);color:#fff;box-shadow:0 0 0 4px rgba(46,91,255,.15)}
+.stop .t{font-weight:700;font-size:13.5px}
+.stop .s{font-size:11.5px;color:var(--muted)}
+
+/* kpi */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+@media(max-width:820px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:var(--sh-1)}
+.kpi .l{font-size:11.5px;color:var(--muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .v{font-size:24px;font-weight:700;margin-top:2px;letter-spacing:-.6px}
+.kpi .d{font-size:11px;font-weight:600;color:var(--ok);margin-top:2px}
+
+/* table */
+.tbl-wrap{overflow-x:auto}
+table.tbl{width:100%;border-collapse:collapse;font-size:12.5px;min-width:640px}
+table.tbl th{text-align:start;font-size:11px;font-weight:700;color:var(--muted);padding:10px 12px;border-bottom:1px solid var(--line);background:#FAFAFD;white-space:nowrap}
+table.tbl td{padding:10px 12px;border-bottom:1px solid #F2F3F8;vertical-align:middle}
+table.tbl tr:last-child td{border-bottom:0}
+table.tbl tr:hover td{background:#FCFCFE}
+
+/* misc */
+.note{background:var(--brand-l);border:1px solid #D5DEFB;border-radius:13px;padding:11px 13px;font-size:12px;color:var(--brand-d);font-weight:500;display:flex;gap:8px;align-items:flex-start}
+.note.mint{background:var(--mint-l);border-color:#C7EFE9;color:var(--mint-d)}
+.note.amber{background:var(--amber-l);border-color:#F3DFBA;color:#8A5F13}
+.note svg{width:16px;height:16px;flex:none;margin-top:1px}
+.empty{text-align:center;padding:26px 12px;color:var(--muted)}
+.empty h3{font-size:15px;color:var(--ink);margin-bottom:4px}
+.empty p{font-size:12.5px}
+
+.toasts{position:fixed;bottom:20px;inset-inline:0;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:2000;pointer-events:none}
+.toast{background:#14161F;color:#fff;border-radius:13px;padding:10px 16px;font-size:13px;font-weight:600;box-shadow:var(--sh-2);animation:up .25s ease;max-width:90vw}
+.toast.ok{background:#0C7A4A}
+.toast.err{background:#B3352C}
+@keyframes up{from{transform:translateY(12px);opacity:0}}
+
+.searching{display:flex;align-items:center;gap:12px;padding:6px 0}
+.spinner{width:34px;height:34px;border-radius:50%;border:3px solid var(--brand-l);border-top-color:var(--brand);animation:spin .9s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.radar{position:relative;width:34px;height:34px}
+.radar:before,.radar:after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--brand);animation:radar 1.6s ease-out infinite}
+.radar:after{animation-delay:.8s}
+@keyframes radar{from{transform:scale(.4);opacity:.9}to{transform:scale(1.4);opacity:0}}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}.grid3{grid-template-columns:1fr 1fr}}
+.split{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:900px){.split{grid-template-columns:1fr}}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.field label{font-size:12px;font-weight:700;color:var(--ink2)}
+.input{background:#fff;border:1px solid var(--line);border-radius:11px;padding:9px 12px;font-size:13.5px;width:100%}
+.avatar{width:40px;height:40px;border-radius:12px;background:var(--brand-l);color:var(--brand-d);display:grid;place-items:center;font-weight:700}
+.big{font-size:28px;font-weight:700;letter-spacing:-.8px}
+.leg{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.leg i{width:10px;height:10px;border-radius:50%;display:inline-block}
+
+</style>
+</head>
+<body>
+<div class="switchbar">
+  <span class="tag">DEMO</span>
+  <a href="#/rider" data-view="rider">الراكب</a>
+  <a href="#/driver" data-view="driver">المندوب</a>
+  <a href="#/admin" data-view="admin">الإدارة</a>
+  <span class="spacer"></span>
+  <span class="tag" style="color:#7F849E">We Go · مشاركة الرحلة</span>
+</div>
+<div id="app"></div>
+<div class="toasts"></div>
+<script>
+/* ---- data.js ---- */
+/* ================= مشوار — data ================= */
+/* Real coordinates around Maadi, Cairo and the Ring Road exit. */
+const PLACES = [
+  { id: 'p-metro', name_ar: 'محطة مترو المعادي', name_en: 'Maadi Metro', lat: 29.9603, lng: 31.2562 },
+  { id: 'p-corniche', name_ar: 'كورنيش المعادي', name_en: 'Maadi Corniche', lat: 29.9650, lng: 31.2405 },
+  { id: 'p-degla', name_ar: 'دجلة', name_en: 'Degla', lat: 29.9568, lng: 31.2500 },
+  { id: 'p-zahraa', name_ar: 'زهراء المعادي', name_en: 'Zahraa El Maadi', lat: 29.9420, lng: 31.2760 },
+  { id: 'p-newmaadi', name_ar: 'المعادي الجديدة', name_en: 'New Maadi', lat: 29.9510, lng: 31.2680 },
+  { id: 'p-ring', name_ar: 'نزلة الدائري - المعادي', name_en: 'Ring Road - Maadi', lat: 29.9430, lng: 31.2695 },
+  { id: 'p-carrefour', name_ar: 'كارفور المعادي', name_en: 'Carrefour Maadi', lat: 29.9515, lng: 31.2645 },
+  { id: 'p-hospital', name_ar: 'مستشفى المعادي', name_en: 'Maadi Hospital', lat: 29.9575, lng: 31.2610 },
+  { id: 'p-malik', name_ar: 'كوبري الملك الصالح', name_en: 'Malik Saleh Bridge', lat: 29.9520, lng: 31.2430 },
+  { id: 'p-mokattam', name_ar: 'المقطم', name_en: 'Mokattam', lat: 30.0100, lng: 31.2900 },
+];
+
+/* people who could share the ride: fixed real pickups/dropoffs around Maadi */
+const RIDERS = [
+  { id: 'r-1', name: 'سلمى', name_en: 'Salma', pickup: 'p-degla', dropoff: 'p-newmaadi' },
+  { id: 'r-2', name: 'أحمد', name_en: 'Ahmed', pickup: 'p-metro', dropoff: 'p-carrefour' },
+  { id: 'r-3', name: 'مريم', name_en: 'Mariam', pickup: 'p-hospital', dropoff: 'p-zahraa' },
+  { id: 'r-4', name: 'يوسف', name_en: 'Youssef', pickup: 'p-corniche', dropoff: 'p-newmaadi' },
+  { id: 'r-5', name: 'نور', name_en: 'Nour', pickup: 'p-malik', dropoff: 'p-ring' },
+  { id: 'r-6', name: 'خالد', name_en: 'Khaled', pickup: 'p-carrefour', dropoff: 'p-mokattam' },
+];
+
+const DRIVERS = [
+  { id: 'd-1', name: 'حسن مصطفى', name_en: 'Hassan Mostafa', car: 'تويوتا كورولا · أ ب ج ٤٢١', plate: 'أ ب ج ٤٢١', lat: 29.9572, lng: 31.2588, status: 'online', rating: 4.9 },
+  { id: 'd-2', name: 'كريم عبد الله', name_en: 'Karim Abdallah', car: 'سكودا أوكتافيا · د هـ و ٧٧٨', plate: 'د هـ و ٧٧٨', lat: 29.9500, lng: 31.2620, status: 'online', rating: 4.8 },
+  { id: 'd-3', name: 'سيد إبراهيم', name_en: 'Sayed Ibrahim', car: 'هيونداي إلنترا · ط ي ك ٣٣٤', plate: 'ط ي ك ٣٣٤', lat: 29.9455, lng: 31.2510, status: 'offline', rating: 4.7 },
+];
+
+const SEED_CONFIG = { radiusKm: 2.5, discount: 0.4, speedKmh: 24, base: 12, perKm: 6.5 };
+
+/* ---- logo.js ---- */
+/* ================= We Go — logo concepts ================= */
+/* Swap the build to another concept by changing this one line. */
+const LOGO_VARIANT = 'route';
+
+const LOGO_MARKS = {
+  /* 1 — two paths joining into one arrow */
+  join: `<svg viewBox="0 0 40 40" fill="none" aria-hidden="true">
+    <path d="M10 28.5c6.2 0 7.4-8.5 13.2-8.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M10 11.5c6.2 0 7.4 8.5 13.2 8.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" opacity=".72"/>
+    <path d="M23.2 20h6.6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="m27 16.4 4.4 3.6-4.4 3.6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="9.4" cy="28.5" r="2.3" fill="currentColor"/>
+    <circle cx="9.4" cy="11.5" r="2.3" fill="currentColor" opacity=".72"/>
+  </svg>`,
+
+  /* 2 — the route itself draws a W */
+  route: `<svg viewBox="0 0 40 40" fill="none" aria-hidden="true">
+    <path d="M7.5 12.5 14 28l6-12.5L26 28l6.5-15.5" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="7.5" cy="12.5" r="2.6" fill="currentColor"/>
+    <circle cx="32.5" cy="12.5" r="2.6" fill="currentColor" opacity=".72"/>
+    <circle cx="20" cy="28" r="1.7" fill="currentColor" opacity=".55"/>
+  </svg>`,
+
+  /* 3 — two riders, one car */
+  car: `<svg viewBox="0 0 40 40" fill="none" aria-hidden="true">
+    <rect x="11.5" y="14.5" width="21" height="13" rx="4.5" stroke="currentColor" stroke-width="2.4"/>
+    <path d="M11.5 21.5h21" stroke="currentColor" stroke-width="1.6" opacity=".45"/>
+    <circle cx="17.5" cy="18" r="2.1" fill="currentColor"/>
+    <circle cx="24.5" cy="18" r="2.1" fill="currentColor" opacity=".72"/>
+    <path d="M4 18.5h4M4 23h4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" opacity=".55"/>
+  </svg>`,
+};
+
+const LOGO = LOGO_MARKS[LOGO_VARIANT];
+
+/* ---- app.js ---- */
+/* ================= مشوار — app ================= */
+const DB_KEY = 'meshwar.v1';
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = (n) => Number(n).toLocaleString('en-US');
+const egp = (n) => `${Math.round(n).toLocaleString('en-US')} ج.م`;
+const km1 = (n) => (Math.round(n * 10) / 10).toFixed(1);
+
+const place = (id) => PLACES.find((p) => p.id === id);
+const riderOf = (id) => RIDERS.find((r) => r.id === id);
+const driverOf = (id) => STATE.drivers.find((d) => d.id === id);
+
+/* ---------- geo ---------- */
+const R_EARTH = 6371;
+function haversine(a, b) {
+  const dLat = (b.lat - a.lat) * Math.PI / 180;
+  const dLng = (b.lng - a.lng) * Math.PI / 180;
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
+  return 2 * R_EARTH * Math.asin(Math.sqrt(s));
+}
+const roadKm = (a, b) => haversine(a, b) * 1.35;
+const minutesFor = (km) => Math.max(1, Math.round((km / STATE.config.speedKmh) * 60));
+
+/* ---------- state ---------- */
+let STATE = null;
+let ROUTE = 'rider';
+let MAP = null;
+let SEARCH_TIMER = null;
+
+function seedState() {
+  return {
+    version: 2,
+    config: clone(SEED_CONFIG),
+    drivers: clone(DRIVERS),
+    ride: { pickup: 'p-metro', dropoff: 'p-newmaadi', mode: 'shared', status: 'pick', candidates: [], chosen: null, driverId: null, price: 0, soloPrice: 0, detourMin: 0, stops: [], step: 0, code: null, createdAt: null, riderConfirmed: false },
+    trips: [],
+    matchLog: [],
+    earnings: { 'd-1': 0, 'd-2': 0, 'd-3': 0 },
+    online: { 'd-1': true, 'd-2': true, 'd-3': false },
+    me: 'd-1',
+  };
+}
+function load() {
+  try { const raw = localStorage.getItem(DB_KEY); if (raw) { const s = JSON.parse(raw); if (s.version === 2) return s; } } catch (e) { }
+  return seedState();
+}
+function save() { try { localStorage.setItem(DB_KEY, JSON.stringify(STATE)); } catch (e) { } }
+
+/* ---------- pricing ---------- */
+function quote(pickupId, dropoffId) {
+  const a = place(pickupId), b = place(dropoffId);
+  if (!a || !b) return { km: 0, solo: 0, shared: 0, mins: 0 };
+  const km = roadKm(a, b);
+  const solo = Math.max(20, Math.round(STATE.config.base + STATE.config.perKm * km));
+  const shared = Math.max(12, Math.round(solo * (1 - STATE.config.discount)));
+  return { km, solo, shared, mins: minutesFor(km) };
+}
+
+/* ---------- matching ---------- */
+function findMatches(pickupId, dropoffId) {
+  const p = place(pickupId), d = place(dropoffId);
+  const cfg = STATE.config;
+  const out = [];
+  RIDERS.forEach((r) => {
+    const cp = place(r.pickup), cd = place(r.dropoff);
+    const dPick = roadKm(p, cp);
+    const dDrop = roadKm(d, cd);
+    if (dPick > cfg.radiusKm) return;
+    if (dDrop > 3.5) return;
+    const detourKm = dPick * 1.6 + dDrop * 0.8;
+    const detourMin = Math.max(2, Math.round((detourKm / cfg.speedKmh) * 60));
+    out.push({ id: r.id, name: r.name, name_en: r.name_en, pickup: cp, dropoff: cd, dPick, dDrop, detourMin, score: dPick * 0.65 + dDrop * 0.35 });
+  });
+  out.sort((a, b) => a.detourMin - b.detourMin || a.score - b.score);
+  return out;
+}
+function nearestDriver(p) {
+  const on = STATE.drivers.filter((d) => STATE.online[d.id]);
+  if (!on.length) return null;
+  return on.map((d) => ({ d, km: roadKm(p, d) })).sort((a, b) => a.km - b.km)[0];
+}
+function orderStops(driverPos, pickup, friendPickup, drop, friendDrop) {
+  const pts = [
+    { kind: 'pickup', label: 'استلامك', name: 'أنت', at: pickup },
+    { kind: 'pickup', label: 'استلام', name: 'المشارك', at: friendPickup },
+    { kind: 'drop', label: 'توصيل', name: 'المشارك', at: friendDrop },
+    { kind: 'drop', label: 'توصيلك', name: 'أنت', at: drop },
+  ].filter((s) => s.at);
+  /* greedy nearest-neighbour from the driver, pickups before drops */
+  const ordered = [];
+  let cur = driverPos;
+  const pool = pts.slice();
+  while (pool.length) {
+    const next = pool.map((s, i) => ({ s, i, km: roadKm(cur, s.at) })).sort((a, b) => a.km - b.km)[0];
+    ordered.push(next.s);
+    cur = next.s.at;
+    pool.splice(next.index === undefined ? next.i : next.i, 1);
+  }
+  return ordered;
+}
+
+/* ---------- ui helpers ---------- */
+function toast(msg, kind) {
+  let box = document.querySelector('.toasts');
+  if (!box) { box = document.createElement('div'); box.className = 'toasts'; document.body.appendChild(box); }
+  const el = document.createElement('div');
+  el.className = 'toast ' + (kind || '');
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = '.3s'; setTimeout(() => el.remove(), 320); }, 2400);
+}
+const ICON = {
+  pin: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-5.7 7-11a7 7 0 1 0-14 0c0 5.3 7 11 7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>',
+  car: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16v-3l2-5h12l2 5v3"/><path d="M4 16h16v2H4z"/><circle cx="7.5" cy="18.5" r="1.4"/><circle cx="16.5" cy="18.5" r="1.4"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.6V12l3 1.9"/></svg>',
+  users: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3.2"/><path d="M3 19c.6-3.2 3-4.8 6-4.8s5.4 1.6 6 4.8"/><path d="M16 6.2a3 3 0 0 1 0 5.8M17.4 14.6c2 .5 3.2 2 3.6 4.4"/></svg>',
+  check: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7"/></svg>',
+  route: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8 18h6a3 3 0 0 0 0-6H10a3 3 0 0 1 0-6h6"/></svg>',
+  money: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="10" rx="2"/><circle cx="12" cy="12" r="2.4"/></svg>',
+  search: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
+  chart: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M7 20v-6M12 20V7M17 20v-9"/></svg>',
+  info: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.2"/><path d="M12 11v5.5M12 8.2v.2"/></svg>',
+  reset: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4v4.5H15"/></svg>',
+  user: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c.7-3.6 3.6-5.6 7-5.6s6.3 2 7 5.6"/></svg>',
+};
+
+/* ---------- map ---------- */
+function newMap(elId, center, zoom) {
+  const el = document.getElementById(elId);
+  if (!el || !window.L) return null;
+  const m = L.map(el, { zoomControl: true, scrollWheelZoom: false, attributionControl: true }).setView(center, zoom || 13);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(m);
+  return m;
+}
+function pinIcon(kind, label) {
+  return L.divIcon({ className: '', html: `<div class="pin ${kind}"><span>${label || ''}</span></div>`, iconSize: [26, 26], iconAnchor: [13, 26] });
+}
+function carIcon() {
+  return L.divIcon({ className: '', html: `<div class="pin car"><span>${ICON.car}</span></div>`, iconSize: [30, 30], iconAnchor: [15, 15] });
+}
+
+/* ---------- rider view ---------- */
+function riderView() {
+  const r = STATE.ride;
+  const q = quote(r.pickup, r.dropoff);
+  const searching = r.status === 'searching';
+  const matched = r.status === 'matched' && !r.riderConfirmed;
+  const live = ['accepted', 'arrived', 'riding', 'done'].includes(r.status) || (r.status === 'matched' && r.riderConfirmed);
+
+  const placeChips = (which, current) => PLACES.map((p) =>
+    `<button class="place ${current === p.id ? 'on' : ''}" data-act="set-${which}" data-id="${p.id}">${ICON.pin} ${esc(p.name_ar)}</button>`).join('');
+
+  let body = '';
+  if (!matched && !live) {
+    body = `
+      <div class="card">
+        <div class="hd"><h3>حدد مشوارك</h3><span class="pill blue">${ICON.route} ${km1(q.km)} كم · ${q.mins} دقيقة</span></div>
+        <div class="field"><label>الانطلاق من</label><div class="places">${placeChips('pickup', r.pickup)}</div></div>
+        <div class="field" style="margin-top:14px"><label>النزول في</label><div class="places">${placeChips('dropoff', r.dropoff)}</div></div>
+        <div class="note">${ICON.info}<div>تقدر كمان تدوس على الخريطة عشان تحدد النقطة بنفسك.</div></div>
+      </div>
+      <div class="card">
+        <div class="hd"><h3>السعر</h3><span class="tiny muted">السعر بيتحسب بالكيلومتر</span></div>
+        <div class="prices">
+          <button class="price-opt ${r.mode === 'solo' ? 'on' : ''}" data-act="mode" data-mode="solo">
+            <div class="ico">${ICON.car}</div>
+            <div class="k">لوحدي</div>
+            <div class="v num">${egp(q.solo)}</div>
+            <div class="d">توصيل مباشر، من غير أي وقفة</div>
+          </button>
+          <button class="price-opt mint-opt ${r.mode === 'shared' ? 'on' : ''}" data-act="mode" data-mode="shared">
+            <span class="badge">−${Math.round(STATE.config.discount * 100)}٪</span>
+            <div class="ico">${ICON.users}</div>
+            <div class="k">مشاركة</div>
+            <div class="v num">${egp(q.shared)}</div>
+            <div class="d">بتستنى مطابقة وتوفر ${egp(q.solo - q.shared)}</div>
+          </button>
+        </div>
+        <button class="btn block mt" data-act="start-ride">
+          ${r.mode === 'shared' ? 'دوّر على حد يمشي معاك' : 'اطلب المشوار'} ${ICON.route}
+        </button>
+        <p class="tiny muted mt">${r.mode === 'shared' ? 'المشاركة بتوفر فلوس، بس بتزود كام دقيقة على المشوار.' : 'لوحدي أسرع، وبالسعر الكامل.'}</p>
+      </div>`;
+  } else if (searching) {
+    body = `<div class="card">
+      <div class="searching"><div class="radar"></div><div><div style="font-weight:700">بندوّر على حد رايح نفس الاتجاه</div>
+      <div class="tiny muted">نصف قطر ${STATE.config.radiusKm} كم من نقطة انطلاقك</div></div></div>
+      <div class="hr"></div>
+      <div class="stack" id="search-log">
+        <div class="tiny muted">بندوّر على ${RIDERS.length} راكب مسجل قريبين منك…</div>
+      </div>
+    </div>`;
+  } else if (matched && r.mode === 'solo') {
+    body = `<div class="card">
+      <div class="hd"><div><h3>مشوار لوحدي</h3><div class="tiny muted">من غير مشاركة، بسعر كامل</div></div><span class="pill blue">${ICON.car} مباشر</span></div>
+      <div class="between"><div><div class="tiny muted">السعر</div><div class="big num">${egp(r.price)}</div></div>
+        <div style="text-align:end"><div class="tiny muted">المدة</div><div style="font-weight:700">${minutesFor(quote(r.pickup, r.dropoff).km)} دقيقة</div></div></div>
+      <div class="row mt" style="gap:8px"><button class="btn" data-act="confirm-ride">تأكيد المشوار</button>
+      <button class="btn ghost" data-act="reset-ride">إلغاء</button></div>
+    </div>`;
+  } else if (matched) {
+    const c = r.chosen;
+    const cands = r.candidates;
+    const chosen = cands.find((x) => x.id === c);
+    body = `<div class="card">
+      <div class="hd"><div><h3>لقينا لك مشاركة</h3><div class="tiny muted">اخترنا ${esc(chosen ? chosen.name : '')} لأنها أقل زيادة في الوقت</div></div>
+      <span class="pill mint">${ICON.users} مشاركة</span></div>
+      <div class="stack">
+        ${cands.map((x) => `<div class="cand ${x.id === c ? 'chosen' : ''}">
+          <div class="av">${esc(x.name.slice(0, 1))}</div>
+          <div><div class="nm">${esc(x.name)} ${x.id === c ? '<span class="pill mint" style="margin-inline-start:6px">مطابقة</span>' : ''}</div>
+          <div class="mt2">انطلاقها ${km1(x.dPick)} كم منك · نزولها ${km1(x.dDrop)} كم من نزولك</div></div>
+          <div class="score"><b class="num">+${x.detourMin} د</b><span>زيادة الوقت</span></div>
+        </div>`).join('')}
+      </div>
+      ${cands.length === 0 ? `<div class="empty"><h3>مفيش حد قريب دلوقتي</h3><p>جرّب «لوحدي» أو غيّر نقطة الانطلاق</p></div>` : ''}
+      <div class="hr"></div>
+      <div class="between"><div><div class="tiny muted">السعر بعد المشاركة</div><div class="big num">${egp(r.price)}</div></div>
+      <div style="text-align:end"><div class="tiny muted">بدل</div><div style="font-weight:700" class="num">${egp(r.soloPrice)}</div>
+      <div class="pill mint">وفرت ${egp(r.soloPrice - r.price)}</div></div></div>
+      <div class="row mt" style="gap:8px">
+        <button class="btn" data-act="confirm-ride">تأكيد المشوار</button>
+        <button class="btn ghost" data-act="reset-ride">إلغاء</button>
+      </div>
+    </div>`;
+  } else {
+    const drv = driverOf(r.driverId);
+    const steps = ['المندوب في الطريق', 'وصل نقطة الانطلاق', 'المشوار بدأ', 'وصلت'];
+    const labels = { accepted: 0, arrived: 1, riding: 2, done: 3 };
+    const idx = labels[r.status] || 0;
+    body = `<div class="card">
+      <div class="hd"><div><h3>${r.status === 'done' ? 'وصلت بالسلامة' : 'مشوارك شغّال'}</h3>
+        <div class="tiny muted">كود المشوار <span class="num">${esc(r.code || '')}</span></div></div>
+        <span class="pill ${r.status === 'done' ? 'mint' : 'blue'} live"><i class="dot"></i>${r.status === 'matched' ? 'بانتظار قبول المندوب' : steps[idx]}</span></div>
+      <div class="row" style="gap:10px">
+        <div class="avatar">${ICON.car}</div>
+        <div style="flex:1"><div style="font-weight:700">${esc(drv ? drv.name : '')}</div>
+          <div class="tiny muted">${esc(drv ? drv.car : '')} · ★ ${drv ? drv.rating : ''}</div></div>
+        <div class="pill grey num">${esc(drv ? drv.plate : '')}</div>
+      </div>
+      <div class="hr"></div>
+      <div class="route">
+        ${(r.stops.length ? r.stops : [{ label: 'استلام', name: 'أنت', at: place(r.pickup) }, { label: 'توصيل', name: 'أنت', at: place(r.dropoff) }])
+        .map((s, i) => `<div class="stop ${i < r.step ? 'done' : (i === r.step ? 'now' : '')}">
+          <span class="d">${i < r.step ? '✓' : i + 1}</span>
+          <div class="t">${esc(s.label)} · ${esc(s.name)}</div>
+          <div class="s">${esc(s.at ? s.at.name_ar : '')}</div></div>`).join('')}
+      </div>
+      <div class="hr"></div>
+      <div class="between"><span class="muted tiny">الإجمالي</span><span class="num" style="font-weight:700">${egp(r.price)}</span></div>
+      <button class="btn ghost block mt" data-act="reset-ride">${ICON.reset} مشوار جديد</button>
+    </div>`;
+  }
+
+  return `
+    <div class="split">
+      <div>${body}</div>
+      <div class="card" style="padding:10px">
+        <div id="rider-map" class="map tall"></div>
+        <div class="row" style="gap:14px;padding:10px 4px 2px;flex-wrap:wrap">
+          <span class="leg"><i style="background:var(--brand)"></i> انطلاقك</span>
+          <span class="leg"><i style="background:#14161F"></i> النزول</span>
+          <span class="leg"><i style="background:var(--mint)"></i> المشارك</span>
+          <span class="leg"><i style="background:var(--brand-l);border:1px solid var(--brand)"></i> نطاق البحث</span>
+        </div>
+      </div>
+    </div>`;
+}
+
+function drawRiderMap() {
+  const r = STATE.ride;
+  const p = place(r.pickup), d = place(r.dropoff);
+  const m = newMap('rider-map', [p.lat, p.lng], 13);
+  if (!m) return;
+  MAP = m;
+  L.marker([p.lat, p.lng], { icon: pinIcon('pick', 'A') }).addTo(m).bindPopup('الانطلاق: ' + p.name_ar);
+  L.marker([d.lat, d.lng], { icon: pinIcon('drop', 'B') }).addTo(m).bindPopup('النزول: ' + d.name_ar);
+  L.polyline([[p.lat, p.lng], [d.lat, d.lng]], { color: '#2E5BFF', weight: 4, opacity: .5, dashArray: '6 8' }).addTo(m);
+  if (r.status === 'searching' || r.status === 'matched') {
+    L.circle([p.lat, p.lng], { radius: STATE.config.radiusKm * 1000, color: '#2E5BFF', weight: 1, fillColor: '#2E5BFF', fillOpacity: .06 }).addTo(m);
+  }
+  const cands = r.candidates || [];
+  cands.forEach((c) => {
+    const isChosen = r.chosen === c.id;
+    L.marker([c.pickup.lat, c.pickup.lng], { icon: pinIcon(isChosen ? 'friend' : 'pick', isChosen ? '✓' : '') })
+      .addTo(m).bindPopup(`${c.name} · تبعد ${km1(c.dPick)} كم`);
+  });
+  if (r.stops && r.stops.length) {
+    const line = r.stops.map((s) => [s.at.lat, s.at.lng]);
+    L.polyline(line, { color: '#00BFA6', weight: 5, opacity: .85 }).addTo(m);
+    if (r.driverId) {
+      const drv = driverOf(r.driverId);
+      L.marker([drv.lat, drv.lng], { icon: carIcon() }).addTo(m).bindPopup('المندوب: ' + drv.name);
+      L.polyline([[drv.lat, drv.lng], [line[0][0], line[0][1]]], { color: '#2E5BFF', weight: 3, dashArray: '4 6' }).addTo(m);
+    }
+  }
+  const pts = [[p.lat, p.lng], [d.lat, d.lng], ...cands.map((c) => [c.pickup.lat, c.pickup.lng])];
+  m.fitBounds(pts, { padding: [30, 30] });
+}
+
+/* ---------- driver view ---------- */
+function driverView() {
+  const me = driverOf(STATE.me);
+  const online = STATE.online[STATE.me];
+  const r = STATE.ride;
+  const incoming = r.status === 'matched';
+  const active = ['accepted', 'arrived', 'riding', 'done'].includes(r.status);
+  const chosen = r.candidates.find((c) => c.id === r.chosen);
+  const q = quote(r.pickup, r.dropoff);
+  const fare = Math.round(r.price * 0.82) + 4;
+
+  const requestCard = incoming ? (() => {
+    const p = place(r.pickup), d = place(r.dropoff);
+    const dToPickup = roadKm(me, p);
+    const others = RIDERS.filter((x) => x.id !== r.chosen).slice(0, 2).map((x) => {
+      const cp = place(x.pickup), cd = place(x.dropoff);
+      return { x, cp, cd, km: roadKm(me, cp), det: Math.max(2, Math.round((roadKm(p, cp) * 1.6) / STATE.config.speedKmh * 60)) };
+    });
+    return `<div class="card">
+      <div class="hd"><div><h3>طلب مشوار مشارك</h3><div class="tiny muted">${esc(p.name_ar)} ← ${esc(d.name_ar)} · ${km1(q.km)} كم</div></div>
+        <span class="pill amber live"><i class="dot"></i>جديد</span></div>
+      <div class="stack">
+        <div class="cand"><div class="av">أ</div><div><div class="nm">أنت (الراكب الأساسي)</div>
+          <div class="mt2">استلام من ${esc(p.name_ar)} · ${km1(dToPickup)} كم منك</div></div>
+          <div class="score"><b class="num">${egp(r.price)}</b><span>الأجرة</span></div></div>
+        ${chosen ? `<div class="cand"><div class="av" style="background:var(--mint-l);color:var(--mint-d)">${esc(chosen.name.slice(0, 1))}</div>
+          <div><div class="nm">${esc(chosen.name)} (مشاركة)</div>
+          <div class="mt2">استلام من ${esc(chosen.pickup.name_ar)} · ${km1(chosen.dPick)} كم من الراكب الأول</div></div>
+          <div class="score"><b class="num">+${chosen.detourMin} د</b><span>زيادة الوقت</span></div></div>` : ''}
+        ${others.map((o) => `<div class="cand" style="opacity:.75"><div class="av">${esc(o.x.name.slice(0, 1))}</div>
+          <div><div class="nm">${esc(o.x.name)} · طلب قريب</div><div class="mt2">${esc(o.cp.name_ar)} · ${km1(o.km)} كم منك</div></div>
+          <div class="score"><b class="num">+${o.det} د</b><span>لو ضفناه</span></div></div>`).join('')}
+      </div>
+      <div class="note mint mt">${ICON.users}<div>${chosen ? `لو قبلت، هتاخد الاتنين في نفس المشوار. الزيادة على وقتك ${chosen.detourMin} دقيقة بس.` : 'مشوار فردي — راكب واحد من غير وقفات.'}</div></div>
+      <div class="row mt" style="gap:8px">
+        <button class="btn" data-act="accept-request" ${online ? '' : 'disabled'}>${ICON.check} اقبل المشوار</button>
+        <button class="btn ghost" data-act="skip-request">تجاهل</button>
+      </div>
+    </div>`;
+  })() : '';
+
+  const activeCard = active ? (() => {
+    const steps = ['وصلت لنقطة الاستلام', 'ابدأ المشوار', 'وصلت الوجهة'];
+    const nextLabel = steps[Math.min(r.step, 2)];
+    return `<div class="card">
+      <div class="hd"><div><h3>المشوار الحالي</h3><div class="tiny muted">كود <span class="num">${esc(r.code)}</span> · ${r.stops.length} محطات</div></div>
+        <span class="pill blue live"><i class="dot"></i>شغّال</span></div>
+      <div class="route">
+        ${r.stops.map((s, i) => `<div class="stop ${i < r.step ? 'done' : (i === r.step ? 'now' : '')}">
+          <span class="d">${i < r.step ? '✓' : i + 1}</span>
+          <div class="t">${esc(s.label)} · ${esc(s.name)}</div>
+          <div class="s">${esc(s.at ? s.at.name_ar : '')}</div></div>`).join('')}
+      </div>
+      <div class="between mt"><div><div class="tiny muted">أجرك من المشوار</div><div style="font-weight:700" class="num">${egp(fare)}</div></div>
+      ${r.status === 'done' ? `<span class="pill mint">تم</span>` : `<button class="btn" data-act="next-stop">${esc(nextLabel)} ${ICON.check}</button>`}</div>
+    </div>`;
+  })() : '';
+
+  const earnings = STATE.earnings[STATE.me] || 0;
+  const done = STATE.trips.filter((t) => t.driverId === STATE.me && t.status === 'done').length;
+
+  return `
+    <div class="kpis">
+      <div class="kpi"><div class="l">أرباح النهاردة</div><div class="v num">${egp(earnings)}</div><div class="d">بعد عمولة المنصة</div></div>
+      <div class="kpi"><div class="l">مشاوير مكتملة</div><div class="v num">${done}</div><div class="d">النهاردة</div></div>
+      <div class="kpi"><div class="l">حالة الاتصال</div><div class="v" style="font-size:18px">${online ? 'متصل' : 'غير متصل'}</div><div class="d">${online ? 'جاهز لاستقبال الطلبات' : 'مش هتوصلك طلبات'}</div></div>
+      <div class="kpi"><div class="l">تقييمك</div><div class="v num">★ ${me.rating}</div><div class="d">آخر ١٠٠ مشوار</div></div>
+    </div>
+    <div class="card mt between">
+      <div class="row" style="gap:10px"><div class="avatar">${ICON.car}</div>
+        <div><div style="font-weight:700">${esc(me.name)}</div><div class="tiny muted">${esc(me.car)}</div></div></div>
+      <button class="btn ${online ? 'ghost' : 'mint'} sm" data-act="toggle-online">${online ? 'وقّف الاستلام' : 'ابدأ الاستلام'}</button>
+    </div>
+    <div class="split mt">
+      <div>${requestCard}${activeCard}
+        ${!incoming && !active ? `<div class="card"><div class="empty"><h3>مفيش طلبات دلوقتي</h3><p>لما راكب يطلب مشاركة قريبة منك، الطلب هيظهر هنا</p></div></div>` : ''}
+        <div class="card"><div class="hd"><h3>آخر المشاوير</h3><span class="tiny muted">${STATE.trips.length}</span></div>
+          ${STATE.trips.length ? `<div class="stack">${STATE.trips.slice(-4).reverse().map((t) => `<div class="between tiny">
+            <span class="num">${esc(t.code)}</span><span class="muted">${esc(t.from)} ← ${esc(t.to)}</span>
+            <span class="pill ${t.status === 'done' ? 'mint' : 'grey'}">${t.status === 'done' ? 'مكتمل' : 'شغّال'}</span>
+            <b class="num">${egp(t.fare || 0)}</b></div>`).join('')}</div>` : `<p class="tiny muted">مفيش مشاوير لسه</p>`}
+        </div>
+      </div>
+      <div class="card" style="padding:10px">
+        <div id="driver-map" class="map tall"></div>
+        <div class="row" style="gap:14px;padding:10px 4px 2px;flex-wrap:wrap">
+          <span class="leg"><i style="background:var(--brand)"></i> نقطة استلام</span>
+          <span class="leg"><i style="background:var(--mint)"></i> مشارك</span>
+          <span class="leg"><i style="background:#14161F"></i> نزول</span>
+        </div>
+      </div>
+    </div>`;
+}
+
+function drawDriverMap() {
+  const me = driverOf(STATE.me);
+  const r = STATE.ride;
+  const m = newMap('driver-map', [me.lat, me.lng], 13);
+  if (!m) return;
+  MAP = m;
+  L.marker([me.lat, me.lng], { icon: carIcon() }).addTo(m).bindPopup('أنت');
+  const p = place(r.pickup), d = place(r.dropoff);
+  if (r.status === 'matched') {
+    L.marker([p.lat, p.lng], { icon: pinIcon('pick', '1') }).addTo(m).bindPopup('استلام: ' + p.name_ar);
+    L.marker([d.lat, d.lng], { icon: pinIcon('drop', '3') }).addTo(m).bindPopup('نزول: ' + d.name_ar);
+    const c = r.candidates.find((x) => x.id === r.chosen);
+    if (c) L.marker([c.pickup.lat, c.pickup.lng], { icon: pinIcon('friend', '2') }).addTo(m).bindPopup('مشارك: ' + c.name);
+    L.polyline([[me.lat, me.lng], [p.lat, p.lng]], { color: '#2E5BFF', weight: 4, dashArray: '5 7' }).addTo(m);
+    m.fitBounds([[me.lat, me.lng], [p.lat, p.lng], [d.lat, d.lng], ...(c ? [[c.pickup.lat, c.pickup.lng]] : [])], { padding: [30, 30] });
+  } else if (r.stops.length) {
+    const line = [[me.lat, me.lng], ...r.stops.map((s) => [s.at.lat, s.at.lng])];
+    L.polyline(line, { color: '#00BFA6', weight: 5, opacity: .9 }).addTo(m);
+    r.stops.forEach((s, i) => {
+      L.marker([s.at.lat, s.at.lng], { icon: pinIcon(s.kind === 'pickup' ? (s.name === 'أنت' ? 'pick' : 'friend') : 'drop', String(i + 1)) })
+        .addTo(m).bindPopup(`${s.label} · ${s.name}`);
+    });
+    m.fitBounds(line, { padding: [30, 30] });
+  }
+}
+
+/* ---------- admin view ---------- */
+function adminView() {
+  const cfg = STATE.config;
+  const shared = STATE.trips.filter((t) => t.mode === 'shared').length;
+  const revenue = STATE.trips.reduce((s, t) => s + (t.price || 0), 0);
+  const detours = STATE.matchLog.map((l) => l.detourMin).filter((n) => n > 0);
+  const avgDetour = detours.length ? Math.round(detours.reduce((a, b) => a + b, 0) / detours.length) : 0;
+  return `
+    <div class="kpis">
+      <div class="kpi"><div class="l">مشاوير النهاردة</div><div class="v num">${STATE.trips.length}</div><div class="d">منها ${shared} مشاركة</div></div>
+      <div class="kpi"><div class="l">إجمالي التحصيل</div><div class="v num">${egp(revenue)}</div><div class="d">قبل عمولة المنصة</div></div>
+      <div class="kpi"><div class="l">نسبة المشاركة</div><div class="v num">${STATE.trips.length ? Math.round(shared / STATE.trips.length * 100) : 0}٪</div><div class="d">من كل المشاوير</div></div>
+      <div class="kpi"><div class="l">متوسط زيادة الوقت</div><div class="v num">${avgDetour} د</div><div class="d">لكل مطابقة</div></div>
+    </div>
+    <div class="split mt">
+      <div class="card">
+        <div class="hd"><h3>سجل المطابقة</h3><span class="pill grey">${STATE.matchLog.length} عملية</span></div>
+        ${STATE.matchLog.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr>
+          <th>الوقت</th><th>الراكب</th><th>المرشحين</th><th>النطاق</th><th>المختار</th><th>زيادة الوقت</th><th>الوفر</th></tr></thead><tbody>
+          ${STATE.matchLog.slice().reverse().map((l) => `<tr>
+            <td class="num tiny">${l.at}</td><td>${esc(l.rider)}</td>
+            <td class="num">${l.considered} / ${l.total}</td>
+            <td class="num">${l.radiusKm} كم</td>
+            <td>${esc(l.chosen)}</td>
+            <td class="num">+${l.detourMin} د</td>
+            <td class="num">${egp(l.saving)}</td></tr>`).join('')}
+        </tbody></table></div>` : `<p class="tiny muted">لسه مفيش مطابقات. اعمل مشوار مشاركة من شاشة الراكب.</p>`}
+      </div>
+      <div>
+        <div class="card">
+          <div class="hd"><h3>إعدادات المطابقة</h3></div>
+          <div class="field"><label>نطاق البحث: <b class="num">${cfg.radiusKm} كم</b></label>
+            <input class="input" type="range" min="1" max="5" step="0.5" value="${cfg.radiusKm}" data-act="cfg-radius"></div>
+          <div class="field"><label>خصم المشاركة: <b class="num">${Math.round(cfg.discount * 100)}٪</b></label>
+            <input class="input" type="range" min="10" max="60" step="5" value="${Math.round(cfg.discount * 100)}" data-act="cfg-discount"></div>
+          <p class="tiny muted">النطاق بيحدد مين بيتحسب كمرشح، والخصم بيحدد سعر المشاركة.</p>
+        </div>
+        <div class="card">
+          <div class="hd"><h3>المناديب</h3></div>
+          <div class="stack">${STATE.drivers.map((d) => `<div class="between">
+            <div class="row" style="gap:8px"><div class="avatar" style="width:32px;height:32px;border-radius:10px">${ICON.car}</div>
+              <div><div style="font-weight:700;font-size:13px">${esc(d.name)}</div><div class="tiny muted">${esc(d.plate)}</div></div></div>
+            <span class="pill ${STATE.online[d.id] ? 'mint' : 'grey'}">${STATE.online[d.id] ? 'متصل' : 'غير متصل'}</span></div>`).join('')}</div>
+        </div>
+        <div class="card">
+          <div class="hd"><h3>المشاوير</h3><span class="tiny muted">${STATE.trips.length}</span></div>
+          ${STATE.trips.length ? `<div class="stack">${STATE.trips.slice().reverse().slice(0, 6).map((t) => `<div class="between tiny">
+            <span class="num">${esc(t.code)}</span><span class="muted">${esc(t.from)} ← ${esc(t.to)}</span>
+            <span class="pill ${t.mode === 'shared' ? 'mint' : 'grey'}">${t.mode === 'shared' ? 'مشاركة' : 'لوحدي'}</span>
+            <b class="num">${egp(t.price)}</b></div>`).join('')}</div>` : `<p class="tiny muted">مفيش مشاوير</p>`}
+        </div>
+      </div>
+    </div>`;
+}
+
+/* ---------- shell & render ---------- */
+function shell(inner) {
+  return `<div class="wrap">
+    <div class="top">
+      <div class="brand"><span class="mark">${LOGO}</span>
+        <div><h1 style="direction:ltr;letter-spacing:-.5px">We Go</h1><div class="sub">مشوار مشترك، بنص السعر</div></div></div>
+      <div class="spacer"></div>
+      <button class="btn ghost sm" data-act="reset-demo">${ICON.reset} إعادة ضبط</button>
+    </div>
+    ${inner}
+  </div>`;
+}
+function render() {
+  if (MAP) { try { MAP.remove(); } catch (e) { } MAP = null; }
+  const views = { rider: riderView, driver: driverView, admin: adminView };
+  document.getElementById('app').innerHTML = shell((views[ROUTE] || riderView)());
+  document.querySelectorAll('.switchbar a').forEach((a) => a.classList.toggle('on', a.dataset.view === ROUTE));
+  if (ROUTE === 'rider') drawRiderMap();
+  if (ROUTE === 'driver') drawDriverMap();
+}
+function go(view) { ROUTE = view; location.hash = '#/' + view; }
+
+/* ---------- actions ---------- */
+function startRide() {
+  const r = STATE.ride;
+  const q = quote(r.pickup, r.dropoff);
+  if (r.mode === 'solo') {
+    const p = place(r.pickup), d = place(r.dropoff);
+    r.soloPrice = q.solo; r.price = q.solo; r.chosen = null; r.candidates = [];
+    r.code = 'MW-' + (1000 + STATE.trips.length + 1);
+    r.status = 'matched'; r.riderConfirmed = false;
+    r.stops = [{ kind: 'pickup', label: 'استلامك', name: 'أنت', at: p }, { kind: 'drop', label: 'توصيلك', name: 'أنت', at: d }];
+    r.step = 0;
+    const nd0 = nearestDriver(p);
+    r.driverId = nd0 ? nd0.d.id : null;
+    STATE.trips.push({ code: r.code, from: p.name_ar, to: d.name_ar, mode: 'solo', price: r.price, driverId: r.driverId, status: 'active', fare: Math.round(r.price * 0.82) + 4 });
+    save(); render();
+    toast('مشوار لوحدي · ' + egp(q.solo));
+    return;
+  }
+  r.status = 'searching'; r.soloPrice = q.solo; r.price = q.shared; r.candidates = []; r.chosen = null;
+  save(); render();
+  clearTimeout(SEARCH_TIMER);
+  SEARCH_TIMER = setTimeout(() => {
+    const cands = findMatches(r.pickup, r.dropoff);
+    r.candidates = cands;
+    r.chosen = cands.length ? cands[0].id : null;
+    r.status = 'matched';
+    if (cands.length) {
+      const best = cands[0];
+      const p = place(r.pickup), d = place(r.dropoff);
+      r.code = 'MW-' + (1000 + STATE.trips.length + 1);
+      r.price = Math.max(12, Math.round(q.solo * (1 - STATE.config.discount)));
+      const nd = nearestDriver(p);
+      r.driverId = nd ? nd.d.id : null;
+      const drvPos = nd ? nd.d : { lat: p.lat - 0.004, lng: p.lng - 0.003 };
+      r.stops = orderStops(drvPos, p, best.pickup, d, best.dropoff);
+      r.step = 0;
+      STATE.matchLog.push({
+        at: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+        rider: 'أنت', considered: cands.length, total: RIDERS.length, radiusKm: STATE.config.radiusKm,
+        chosen: best.name, detourMin: best.detourMin, saving: q.solo - r.price,
+      });
+      STATE.trips.push({
+        code: r.code, from: p.name_ar, to: d.name_ar, mode: 'shared', price: r.price,
+        driverId: r.driverId, status: 'active', fare: Math.round(r.price * 0.82) + 4,
+      });
+    } else {
+      r.status = 'matched';
+      r.price = q.shared;
+      STATE.matchLog.push({
+        at: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+        rider: 'أنت', considered: 0, total: RIDERS.length, radiusKm: STATE.config.radiusKm,
+        chosen: '—', detourMin: 0, saving: 0,
+      });
+    }
+    save(); render();
+    if (cands.length) toast('لقينا لك مشاركة مع ' + cands[0].name, 'ok');
+  }, 1700);
+}
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const act = el.dataset.act;
+  const r = STATE.ride;
+  if (act === 'set-pickup' || act === 'set-dropoff') {
+    const id = el.dataset.id;
+    if (act === 'set-pickup') { if (id === r.dropoff) return; r.pickup = id; } else { if (id === r.pickup) return; r.dropoff = id; }
+    r.status = 'pick'; r.candidates = []; r.chosen = null; r.stops = []; r.driverId = null;
+    save(); render(); return;
+  }
+  if (act === 'mode') { r.mode = el.dataset.mode; save(); render(); return; }
+  if (act === 'start-ride') { startRide(); return; }
+  if (act === 'confirm-ride') {
+    if (!r.chosen) { toast('مفيش مشاركة متاحة، جرّب لوحدي', 'err'); return; }
+    r.riderConfirmed = true; r.step = 0; save(); render(); toast('تم التأكيد · بانتظار المندوب', 'ok'); return;
+  }
+  if (act === 'reset-ride') {
+    clearTimeout(SEARCH_TIMER);
+    STATE.ride = { pickup: r.pickup, dropoff: r.dropoff, mode: r.mode, status: 'pick', candidates: [], chosen: null, driverId: null, price: 0, soloPrice: 0, detourMin: 0, stops: [], step: 0, code: null, createdAt: null, riderConfirmed: false };
+    save(); render(); return;
+  }
+  if (act === 'toggle-online') { STATE.online[STATE.me] = !STATE.online[STATE.me]; save(); render(); return; }
+  if (act === 'accept-request') { r.status = 'accepted'; r.step = 0; save(); render(); toast('المشوار بقى معاك', 'ok'); return; }
+  if (act === 'skip-request') { r.status = 'pick'; r.candidates = []; r.chosen = null; r.stops = []; save(); render(); return; }
+  if (act === 'next-stop') {
+    r.step += 1;
+    const seq = ['accepted', 'arrived', 'riding', 'done'];
+    r.status = seq[Math.min(r.step, 3)];
+    if (r.status === 'done') {
+      const t = STATE.trips.find((x) => x.code === r.code);
+      if (t) t.status = 'done';
+      STATE.earnings[STATE.me] = (STATE.earnings[STATE.me] || 0) + (Math.round(r.price * 0.82) + 4);
+      toast('تم إنهاء المشوار · ' + egp(Math.round(r.price * 0.82) + 4), 'ok');
+    }
+    save(); render(); return;
+  }
+  if (act === 'reset-demo') {
+    if (!confirm('إعادة ضبط الديمو؟')) return;
+    STATE = seedState(); save(); render(); return;
+  }
+});
+
+document.addEventListener('input', (e) => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  if (el.dataset.act === 'cfg-radius') { STATE.config.radiusKm = Number(el.value); save(); render(); }
+  if (el.dataset.act === 'cfg-discount') { STATE.config.discount = Number(el.value) / 100; save(); render(); }
+});
+
+window.addEventListener('hashchange', () => {
+  const v = (location.hash.replace('#/', '') || 'rider');
+  ROUTE = ['rider', 'driver', 'admin'].includes(v) ? v : 'rider';
+  render();
+});
+
+/* ---------- boot ---------- */
+STATE = load();
+if (!location.hash) location.replace('#/rider');
+ROUTE = ['rider', 'driver', 'admin'].includes(location.hash.replace('#/', '')) ? location.hash.replace('#/', '') : 'rider';
+save();
+render();
+
+</script>
+</body>
+</html>
